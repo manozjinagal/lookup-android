@@ -165,36 +165,49 @@ class TapLookupService : AccessibilityService() {
     }
 
     private fun wordAt(root: AccessibilityNodeInfo, x: Int, y: Int): String? {
-        // Smallest visible node with text under the finger.
-        var best: AccessibilityNodeInfo? = null
-        var bestArea = Long.MAX_VALUE
+        // Every visible node with text under the finger, smallest first. Web pages and some
+        // readers report inline runs (like a single "the") with boxes far bigger than the
+        // word, so a box containing the finger proves little. Trust a node only when its
+        // letter positions put a letter under the finger.
+        val hits = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
         val stack = ArrayDeque<AccessibilityNodeInfo>()
         stack.add(root)
         var seen = 0
-        val r = Rect()
         while (stack.isNotEmpty() && seen < MAX_NODES) {
             val n = stack.removeLast()
             seen++
+            val r = Rect()
             n.getBoundsInScreen(r)
             if (!r.contains(x, y)) continue
-            if (!n.text.isNullOrBlank() && n.isVisibleToUser) {
-                val area = r.width().toLong() * r.height()
-                if (area < bestArea) { best = n; bestArea = area }
-            }
+            if (!n.text.isNullOrBlank() && n.isVisibleToUser) hits.add(n to r)
             for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
         }
-        val node = best ?: return null
-        val text = node.text?.toString() ?: return null
+        hits.sortBy { (_, r) -> r.width().toLong() * r.height() }
 
-        val index = charIndexAt(node, text, x, y)
-        if (index != null) return expandToWord(text, index)
-        // Can't see where each letter is: accept the text only if it's already short.
-        val trimmed = Dictionary.cleanQuery(text)
-        return if (trimmed.isNotEmpty() && trimmed.split(' ').size <= 3) trimmed else null
+        // First a letter exactly under the finger, then (for taps in the gap between
+        // letters) the closest letter on that line.
+        for (exactOnly in listOf(true, false)) {
+            for ((node, _) in hits) {
+                val text = node.text?.toString() ?: continue
+                val index = charIndexAt(node, text, x, y, exactOnly) ?: continue
+                expandToWord(text, index)?.let { return it }
+            }
+        }
+        // No letter positions anywhere: accept a short label, but only one whose box is
+        // about one line tall, so a wrapped inline run can't win.
+        val oneLine = 48 * resources.displayMetrics.density
+        for ((node, r) in hits) {
+            if (r.height() > oneLine) continue
+            val trimmed = Dictionary.cleanQuery(node.text)
+            if (trimmed.isNotEmpty() && trimmed.split(' ').size <= 3) return trimmed
+        }
+        return null
     }
 
     @Suppress("DEPRECATION")
-    private fun charIndexAt(node: AccessibilityNodeInfo, text: String, x: Int, y: Int): Int? {
+    private fun charIndexAt(
+        node: AccessibilityNodeInfo, text: String, x: Int, y: Int, exactOnly: Boolean,
+    ): Int? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
         val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
         if (!node.availableExtraData.contains(key)) return null
@@ -207,8 +220,8 @@ class TapLookupService : AccessibilityService() {
                 putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, start)
                 putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, len)
             }
-            if (!node.refreshWithExtraData(key, args)) return nearest
-            val rects = node.extras.getParcelableArray(key) ?: return nearest
+            if (!node.refreshWithExtraData(key, args)) break
+            val rects = node.extras.getParcelableArray(key) ?: break
             for (i in rects.indices) {
                 val rect = rects[i] as? RectF ?: continue
                 if (rect.contains(x.toFloat(), y.toFloat())) return start + i
@@ -220,7 +233,8 @@ class TapLookupService : AccessibilityService() {
             }
             start += len
         }
-        val slack = 24 * resources.displayMetrics.density
+        if (exactOnly) return null
+        val slack = 12 * resources.displayMetrics.density
         return if (nearestDist <= slack) nearest else null
     }
 
