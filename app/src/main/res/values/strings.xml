@@ -16,7 +16,7 @@
     <string name="voice_missing">This voice isn\'t installed. Add it in Settings → Text-to-speech.</string>
     <string name="hindi_loading">हिंदी लोड हो रहा है…</string>
     <string name="tap_title">Look Up button for apps without it in the menu</string>
-    <string name="tap_body">Some apps, like many news apps, don\'t show Look Up in their text menu. Turn this on once: whenever you select a word, a small Look Up button appears next to it for a few seconds. Nothing stays on screen otherwise.\n\n1. Tap “Turn on”, open “Look Up – button on selected words” and switch it on.\n2. If Android says it\'s a restricted setting: tap “App info”, then ⋮ (top right) → Allow restricted settings, and try again.</string>
+    <string name="tap_body">Some apps, like many news apps, don\'t show Look Up in their text menu. This build adds two helpers you can switch on in Accessibility settings:\n\n• “Look Up – button on selected words”: select or copy a word in any app and a small Look Up button appears for a few seconds. Nothing stays on screen otherwise.\n• “Look Up – tap any word (gesture)”: for apps that don\'t let you select text. Use the accessibility shortcut, then tap a word. To avoid a floating icon, set the accessibility button to a gesture (two-finger swipe up) in Settings.\n\nIf Android says it\'s a restricted setting: tap “App info”, then ⋮ (top right) → Allow restricted settings, and try again.</string>
     <string name="tap_on">It\'s on ✓ Select a word in any app, then tap the Look Up button that appears next to it.</string>
     <string name="tap_turn_on">Turn on</string>
     <string name="app_info">App info</string>

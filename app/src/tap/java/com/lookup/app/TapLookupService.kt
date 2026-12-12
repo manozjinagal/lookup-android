@@ -48,8 +48,67 @@ class TapLookupService : AccessibilityService() {
         if (event.packageName == packageName) return
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> onSelection(event)
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> hideChip()
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (copyButton == null) hideChip()
+            // Apps that show web pages often don't report the selection itself, but they do
+            // show the system's Copy / Share / Select all bar. Watch for that bar instead.
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> handler.post { checkForCopyBar() }
+            // You tapped Copy yourself, or an app's own copy button said "Copied".
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> if (isCopyLabel(event.text.joinToString(" ")) ||
+                isCopyLabel(event.contentDescription)) showClipboardChip()
+            AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED ->
+                if (event.text.joinToString(" ").contains("copied", ignoreCase = true)) showClipboardChip()
         }
+    }
+
+    // ---- fallback: the Copy bar / the clipboard ----
+
+    private var copyButton: AccessibilityNodeInfo? = null
+    private var fromClipboard = false
+
+    private fun isCopyLabel(text: CharSequence?): Boolean {
+        val t = text?.toString()?.trim() ?: return false
+        return t.equals(getString(android.R.string.copy), ignoreCase = true) || t.equals("Copy", ignoreCase = true)
+    }
+
+    private fun checkForCopyBar() {
+        if (chip != null && selected.isNotEmpty()) return // the selection already gave us a word
+        val button = findCopyButton()
+        if (button != null) {
+            if (copyButton != null && chip != null) { copyButton = button; return } // already showing
+            copyButton = button
+            fromClipboard = false
+            showChip("", null, copyMode = true)
+        } else if (copyButton != null) {
+            copyButton = null
+            hideChip()
+        }
+    }
+
+    /** The Copy button of a small floating text toolbar, if one is on screen. */
+    private fun findCopyButton(): AccessibilityNodeInfo? {
+        val maxBarHeight = 160 * resources.displayMetrics.density
+        val wins = runCatching { windows }.getOrNull() ?: return null
+        for (w in wins) {
+            val b = Rect().also { w.getBoundsInScreen(it) }
+            if (b.height() > maxBarHeight) continue
+            val root = w.root ?: continue
+            val stack = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+            var seen = 0
+            while (stack.isNotEmpty() && seen < 200) {
+                val n = stack.removeLast()
+                seen++
+                if (n.isClickable && (isCopyLabel(n.text) || isCopyLabel(n.contentDescription))) return n
+                for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
+            }
+        }
+        return null
+    }
+
+    private fun showClipboardChip() {
+        copyButton = null
+        fromClipboard = true
+        showChip("", null, copyMode = true)
     }
 
     private fun onSelection(event: AccessibilityEvent) {
@@ -89,8 +148,12 @@ class TapLookupService : AccessibilityService() {
         return Rect(union.left.toInt(), union.top.toInt(), union.right.toInt(), union.bottom.toInt())
     }
 
-    private fun showChip(word: String, anchor: Rect?) {
+    private fun showChip(word: String, anchor: Rect?, copyMode: Boolean = false) {
         selected = word
+        if (!copyMode) {
+            copyButton = null
+            fromClipboard = false
+        }
         val dp = resources.displayMetrics.density
         val view = chip ?: TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -100,7 +163,7 @@ class TapLookupService : AccessibilityService() {
             elevation = 6 * dp
             setOnClickListener { open() }
         }
-        view.text = getString(R.string.chip_label)
+        view.text = getString(if (copyMode) R.string.chip_label_copy else R.string.chip_label)
 
         val screen = resources.displayMetrics
         val chipH = (44 * dp).toInt()
@@ -138,8 +201,19 @@ class TapLookupService : AccessibilityService() {
 
     private fun open() {
         val word = selected
+        val copy = copyButton
+        val clipboard = fromClipboard
         hideChip()
-        if (word.isEmpty()) return
+        if (word.isEmpty()) {
+            if (copy != null) {
+                // Press the app's own Copy for you, then read the clipboard from the popup.
+                copy.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                handler.postDelayed({ openFromClipboard() }, 250)
+            } else if (clipboard) {
+                openFromClipboard()
+            }
+            return
+        }
         startActivity(
             Intent(this, LookupActivity::class.java)
                 .putExtra(LookupActivity.EXTRA_QUERY, word)
@@ -147,7 +221,17 @@ class TapLookupService : AccessibilityService() {
         )
     }
 
+    private fun openFromClipboard() {
+        startActivity(
+            Intent(this, LookupActivity::class.java)
+                .putExtra(LookupActivity.EXTRA_FROM_CLIPBOARD, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
     private fun hideChip() {
+        copyButton = null
+        fromClipboard = false
         handler.removeCallbacks(autoHide)
         chip?.let { runCatching { wm.removeView(it) } }
         chip = null

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only selection changes (and scrolls, to hide the chip). No accessibility button. -->
+<!-- Text selection, the Copy bar and "Copied" messages. No accessibility button. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeViewTextSelectionChanged|typeViewScrolled"
+    android:accessibilityEventTypes="typeViewTextSelectionChanged|typeViewScrolled|typeViewClicked|typeWindowsChanged|typeWindowStateChanged|typeNotificationStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:description="@string/tap_service_description"
     android:notificationTimeout="150" />

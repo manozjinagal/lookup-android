@@ -1,5 +1,12 @@
 <resources>
     <string name="tap_service_label">Look Up – button on selected words</string>
-    <string name="tap_service_description">For apps whose text menu doesn\'t show Look Up. Nothing appears on screen until you select a word. Then a small Look Up button shows next to it for a few seconds; tap it to see the meaning. Look Up only reads the text you select and sends only the word you look up to the dictionary.</string>
+    <string name="tap_service_description">For apps whose text menu doesn\'t show Look Up. Nothing appears on screen until you select or copy a word. Then a small Look Up button shows for a few seconds; tap it to see the meaning. Look Up only reads the text you select and sends only the word you look up to the dictionary.</string>
     <string name="chip_label">Look Up</string>
+    <string name="chip_label_copy">Look Up selection</string>
+
+    <string name="tap_word_label">Look Up – tap any word (gesture)</string>
+    <string name="tap_word_description">For apps that don\'t let you select text, like many news apps. Use the accessibility shortcut, then tap any word on screen to see its meaning. Tip: under “Accessibility button” in Settings, choose a gesture (such as a two-finger swipe up) instead of the floating button, so nothing stays on screen. Look Up only reads the text where you tap, right after you use the shortcut.</string>
+    <string name="tap_hint">Tap any word  ·  ✕</string>
+    <string name="tap_no_word">Couldn\'t find a word there.</string>
+    <string name="tap_failed">Couldn\'t start tap mode.</string>
 </resources>
