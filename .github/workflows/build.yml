@@ -1,16 +1,16 @@
 name: Build APK
 
 # Two download links, both fixed:
-#   Stable  (every merge to main):  releases/latest/download/LookUp.apk
-#   Preview (every pull request):   releases/download/preview/LookUp-preview.apk
+#   Stable  (every merge to main):       releases/latest/download/LookUp.apk
+#   Preview (every push to "latest"):    releases/download/preview/LookUp-preview.apk
 on:
   push:
-    branches: [main]
+    branches: [main, latest]
   pull_request:
   workflow_dispatch:
     inputs:
       ref:
-        description: "Branch to build as the preview APK (leave empty for main)"
+        description: "Branch to publish as the preview APK (leave empty for main)"
         required: false
         default: ""
 
@@ -39,17 +39,20 @@ jobs:
 
       # The runner image already ships the Android SDK (ANDROID_HOME).
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testStandardDebugUnitTest
 
-      - name: Build APK
+      # LookUp.apk is the standard build (no accessibility service, so Play Protect allows it).
+      # LookUp-tap.apk adds the optional tap-any-word mode.
+      - name: Build APKs
         run: |
-          ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk LookUp.apk
+          ./gradlew --no-daemon assembleStandardRelease assembleTapRelease
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk LookUp.apk
+          cp app/build/outputs/apk/tap/release/app-tap-release.apk LookUp-tap.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: LookUp-apk
-          path: LookUp.apk
+          path: LookUp*.apk
 
       - name: Publish stable release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -57,23 +60,27 @@ jobs:
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Look Up 1.0.${{ github.run_number }}
-          body: Download LookUp.apk below and open it on your phone to install.
-          files: LookUp.apk
+          body: |
+            Download **LookUp.apk** below and open it on your phone to install.
+
+            LookUp-tap.apk adds the optional tap-any-word mode. It uses an accessibility service, so Google Play Protect may block it.
+          files: |
+            LookUp.apk
+            LookUp-tap.apk
           make_latest: true
 
       - name: Describe preview
         id: preview
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.ref != '')
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/latest') || (github.event_name == 'workflow_dispatch' && inputs.ref != '')
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          BRANCH: ${{ github.event.pull_request.head.ref || inputs.ref }}
+          BRANCH: ${{ inputs.ref || github.ref_name }}
         run: |
           cp LookUp.apk LookUp-preview.apk
-          if [ -n "$PR_NUMBER" ]; then src="pull request #$PR_NUMBER: $PR_TITLE"; else src="branch $BRANCH"; fi
+          cp LookUp-tap.apk LookUp-tap-preview.apk
+          src="branch $BRANCH"
           {
             echo "body<<EOF"
-            echo "Newest unmerged changes, for trying out before they're merged."
+            echo "Latest changes from the latest branch, before they reach the stable release."
             echo ""
             echo "Built from $src ($(git rev-parse --short HEAD)) on $(date -u '+%Y-%m-%d %H:%M UTC')."
             echo ""
@@ -88,7 +95,9 @@ jobs:
           tag_name: preview
           name: Preview (latest changes)
           body: ${{ steps.preview.outputs.body }}
-          files: LookUp-preview.apk
+          files: |
+            LookUp-preview.apk
+            LookUp-tap-preview.apk
           prerelease: true
           make_latest: false
           overwrite_files: true

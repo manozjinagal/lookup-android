@@ -1,27 +1,60 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.LookUp" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand</item>
-        <item name="colorSecondaryContainer">@color/hindi_box</item>
-        <item name="colorOnSecondaryContainer">@color/on_hindi_box</item>
+        <item name="colorPrimary">@color/neel</item>
+        <item name="colorOnPrimary">@color/paper</item>
+        <item name="colorSecondaryContainer">@color/rule</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="colorSurface">@color/paper</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/faded</item>
+        <item name="colorSurfaceContainerLow">@color/paper</item>
+        <item name="colorOutline">@color/rule</item>
+        <item name="colorOutlineVariant">@color/rule</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/faded</item>
+        <item name="android:textColorHint">@color/faded</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
     </style>
 
-    <!-- Small floating "liquid glass" popup. The glass background and blur are set in code. -->
+    <!-- The floating Look Up popup. Tapping outside it closes it. -->
     <style name="Theme.LookUp.Popup">
         <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <!-- The card itself is the window, so Android can blur just the area under it. -->
+        <item name="android:windowBackground">@drawable/glass_sheet_solid</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:windowAnimationStyle">@style/Animation.LookUp.Popup</item>
+    </style>
+
+    <style name="Animation.LookUp.Popup" parent="@android:style/Animation.Dialog" />
+
+    <!-- See-through activity that only hosts the bottom sheet -->
+    <style name="Theme.LookUp.Sheet">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowNoTitle">true</item>
-        <item name="android:windowCloseOnTouchOutside">true</item>
-        <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:backgroundDimAmount">0.12</item>
-        <item name="android:windowElevation">0dp</item>
-        <item name="android:windowAnimationStyle">@style/PopupAnimation</item>
-        <item name="android:windowMinWidthMajor">0%</item>
-        <item name="android:windowMinWidthMinor">0%</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <style name="PopupAnimation">
-        <item name="android:windowEnterAnimation">@anim/popup_in</item>
-        <item name="android:windowExitAnimation">@anim/popup_out</item>
+    <!-- Words: the bilingual serif. Controls stay in the system sans. -->
+    <style name="Text.LookUp.Serif" parent="">
+        <item name="android:fontFamily">@font/tiro</item>
+        <item name="fontFamily">@font/tiro</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Widget.LookUp.SpeakButton" parent="Widget.Material3.Button.IconButton.Outlined">
+        <item name="icon">@drawable/ic_speak</item>
+        <item name="iconTint">@color/neel</item>
+        <item name="strokeColor">@color/rule</item>
     </style>
 </resources>

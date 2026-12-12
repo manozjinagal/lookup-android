@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Optional "tap any word" mode for apps whose text menu has no Look Up -->
+        <service
+            android:name=".TapLookupService"
+            android:exported="true"
+            android:label="@string/tap_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/tap_lookup_service" />
+        </service>
+
+        <!-- Tap any word, triggered by the accessibility shortcut (button or gesture) -->
+        <service
+            android:name=".TapWordService"
+            android:exported="true"
+            android:label="@string/tap_word_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/tap_word_service" />
+        </service>
+    </application>
+</manifest>

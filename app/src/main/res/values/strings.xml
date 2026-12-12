@@ -12,18 +12,19 @@
     <string name="english">English</string>
     <string name="similar_words">Similar words</string>
     <string name="hint_word">Type an English or Hindi word</string>
-    <string name="add_tile">Add Look Up to Quick Settings</string>
+    <string name="add_tile">Add tile to Quick Settings</string>
     <string name="voice_missing">This voice isn\'t installed. Add it in Settings → Text-to-speech.</string>
-    <string name="how_to">How to use Look Up\n\n1. In any app, long-press a word to select it.\n2. In the menu that appears, tap ⋮ (more), then Look Up.\n3. A small glass popup opens with the meaning in English and Hindi, examples, and 🔊 pronunciation. Scroll inside it for more; tap outside to close.\n\nOther ways:\n• Share text to Look Up from any app.\n• Add the Look Up tile to Quick Settings, copy a word, then tap the tile.\n• Hindi words work too: you get the English meanings.</string>
     <string name="hindi_loading">हिंदी लोड हो रहा है…</string>
-    <string name="tap_service_label">Look Up – tap any word</string>
-    <string name="tap_service_description">Press the accessibility button, then tap any word on screen to see its meaning in English and Hindi. Look Up only reads the text where you tap, and only right after you press the button. Nothing is stored or sent anywhere except the word itself, to the dictionary.</string>
-    <string name="tap_hint">Tap any word  ·  ✕</string>
-    <string name="tap_no_word">Couldn\'t find a word there. Try selecting it instead.</string>
-    <string name="tap_failed">Couldn\'t start tap mode.</string>
-    <string name="tap_title">Tap any word (for apps without Look Up)</string>
-    <string name="tap_body">Some apps, like many news apps, don\'t show Look Up in their menu. Turn on tap mode once: you get a small floating accessibility button. Press it, then tap any word.\n\n1. Tap “Turn on tap mode”, open “Look Up – tap any word” and switch it on.\n2. If Android says it\'s a restricted setting: tap “App info”, then ⋮ (top right) → Allow restricted settings, and try again.</string>
-    <string name="tap_on">Tap mode is on ✓ Press the accessibility button, then tap a word.</string>
-    <string name="tap_turn_on">Turn on tap mode</string>
+    <string name="tap_title">Look Up button for apps without it in the menu</string>
+    <string name="tap_body">Some apps, like many news apps, don\'t show Look Up in their text menu. This build adds two helpers you can switch on in Accessibility settings:\n\n• “Look Up – button on selected words”: select or copy a word in any app and a small Look Up button appears for a few seconds. Nothing stays on screen otherwise.\n• “Look Up – tap any word (gesture)”: for apps that don\'t let you select text. Use the accessibility shortcut, then tap a word. To avoid a floating icon, set the accessibility button to a gesture (two-finger swipe up) in Settings.\n\nIf Android says it\'s a restricted setting: tap “App info”, then ⋮ (top right) → Allow restricted settings, and try again.</string>
+    <string name="tap_on">It\'s on ✓ Select a word in any app, then tap the Look Up button that appears next to it.</string>
+    <string name="tap_turn_on">Turn on</string>
     <string name="app_info">App info</string>
+    <string name="how_to_title">Look up a word in any app</string>
+    <string-array name="how_to_steps">
+        <item>Long-press a word to select it.</item>
+        <item>Tap ⋮ in the menu that appears, then Look Up.</item>
+        <item>Read the meaning in English and Hindi. Tap the speaker to hear it.</item>
+    </string-array>
+    <string name="other_ways">You can also share text to Look Up, or copy a word and tap the Look Up tile in Quick Settings. Hindi words work too and show English meanings.</string>
 </resources>
