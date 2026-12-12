@@ -1,6 +1,10 @@
 <resources>
-    <color name="brand">#2F6FED</color>
-    <color name="hindi_box">#FFF3E0</color>
-    <color name="on_hindi_box">#3E2723</color>
-    <color name="hindi_text">#B4540A</color>
+    <!-- Indigo ink on cool paper, with one turmeric line that every word hangs from. -->
+    <color name="paper">#F7F7FB</color>
+    <color name="ink">#1C1F4A</color>
+    <color name="neel">#3B3FC4</color>
+    <color name="haldi">#F2B33D</color>
+    <color name="faded">#5F6389</color>
+    <color name="rule">#DCDDEB</color>
+    <color name="launcher_bg">#1C1F4A</color>
 </resources>

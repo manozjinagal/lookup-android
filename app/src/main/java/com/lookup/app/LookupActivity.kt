@@ -3,10 +3,17 @@ package com.lookup.app
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -14,14 +21,13 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -163,7 +169,7 @@ class LookupActivity : AppCompatActivity() {
             phoneticView.visibility = View.VISIBLE
         }
 
-        if (r.isHindiQuery) renderEnglishBox(r) else renderHindiBox(r)
+        renderTranslation(r)
 
         if (r.englishGroups.isEmpty() && r.mainTranslation == null && r.translationGroups.isEmpty()) {
             showMessage(getString(R.string.nothing_found))
@@ -171,136 +177,143 @@ class LookupActivity : AppCompatActivity() {
         }
 
         if (r.englishGroups.isNotEmpty() && r.isHindiQuery) {
-            contentView.addView(sectionTitle("${getString(R.string.english)}: ${r.englishWord}" +
-                (r.phonetic?.let { "  $it" } ?: "")))
+            contentView.addView(rule())
+            contentView.addView(serif(r.englishWord, 26f).apply { setPadding(0, dp(4), 0, 0) })
+            r.phonetic?.let { contentView.addView(sans(it, 16f, faded)) }
         }
         for (group in r.englishGroups) renderPosGroup(group)
 
         if (r.synonyms.isNotEmpty()) {
-            contentView.addView(sectionTitle(getString(R.string.similar_words)))
-            val chips = ChipGroup(this)
-            for (syn in r.synonyms) {
-                chips.addView(Chip(this).apply {
-                    text = syn
-                    setOnClickListener { lookup(syn) }
-                })
-            }
+            contentView.addView(rule())
+            contentView.addView(sans(getString(R.string.similar_words), 14f, faded))
+            val chips = ChipGroup(this).apply { setPadding(0, dp(4), 0, 0) }
+            for (syn in r.synonyms) chips.addView(wordChip(syn))
             contentView.addView(chips)
         }
     }
 
-    /** English word → Hindi box: main meaning plus meanings by part of speech. */
-    private fun renderHindiBox(r: LookupResult) {
+    /**
+     * The other language, right under the headword: the main meaning large in indigo,
+     * then the alternatives by part of speech. Hindi for an English word, English for a Hindi one.
+     */
+    private fun renderTranslation(r: LookupResult) {
         if (r.mainTranslation == null && r.translationGroups.isEmpty()) return
-        val box = boxCard()
-        val inner = box.getChildAt(0) as LinearLayout
-        inner.addView(boxHeader(getString(R.string.hindi)) {
-            speaker.speakHindi(r.mainTranslation ?: r.translationGroups.first().words.first())
+        val main = r.mainTranslation ?: r.translationGroups.first().words.first()
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(12), 0, 0)
+        row.addView(serif(main, 30f, neel).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        r.mainTranslation?.let { inner.addView(text(it, 22f, bold = true)) }
-        for (g in r.translationGroups) {
-            val label = Dictionary.hindiPos(g.pos)?.let { "$it (${g.pos})" } ?: g.pos
-            val line = if (label.isBlank()) g.words.joinToString(", ")
-            else "$label: ${g.words.joinToString(", ")}"
-            inner.addView(text(line, 15f).apply { setPadding(0, dp(4), 0, 0) })
-        }
-        contentView.addView(box)
-    }
+        row.addView(speakButton(if (r.isHindiQuery) getString(R.string.english) else getString(R.string.hindi)) {
+            if (r.isHindiQuery) speaker.speakEnglish(r.englishWord, r.audioUrl) else speaker.speakHindi(main)
+        })
+        contentView.addView(row)
 
-    /** Hindi word → English box: main English meaning plus alternatives by part of speech. */
-    private fun renderEnglishBox(r: LookupResult) {
-        if (r.mainTranslation == null && r.translationGroups.isEmpty()) return
-        val box = boxCard()
-        val inner = box.getChildAt(0) as LinearLayout
-        inner.addView(boxHeader(getString(R.string.english)) {
-            speaker.speakEnglish(r.englishWord, r.audioUrl)
-        })
-        r.mainTranslation?.let { inner.addView(text(it, 22f, bold = true)) }
         for (g in r.translationGroups) {
-            val line = if (g.pos.isBlank()) g.words.joinToString(", ")
-            else "${g.pos}: ${g.words.joinToString(", ")}"
-            inner.addView(text(line, 15f).apply { setPadding(0, dp(4), 0, 0) })
-        }
-        contentView.addView(box)
-    }
-
-    private fun renderPosGroup(group: PosGroup) {
-        val hindiPos = Dictionary.hindiPos(group.pos)
-        contentView.addView(sectionTitle(group.pos + (hindiPos?.let { "  ·  $it" } ?: "")).apply {
-            setTypeface(typeface, Typeface.BOLD_ITALIC)
-        })
-        val hindiColor = ContextCompat.getColor(this, R.color.hindi_text)
-        val secondary = MaterialColors.getColor(contentView, android.R.attr.textColorSecondary)
-        group.senses.forEachIndexed { i, sense ->
-            contentView.addView(text("${i + 1}. ${sense.definition}", 16f).apply {
-                setPadding(0, dp(8), 0, 0)
+            val line = SpannableStringBuilder()
+            if (g.pos.isNotBlank()) {
+                val label = if (r.isHindiQuery) g.pos else Dictionary.hindiPos(g.pos)?.let { "${g.pos} $it" } ?: g.pos
+                line.append(label, StyleSpan(Typeface.ITALIC), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                line.setSpan(ForegroundColorSpan(faded), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                line.append("  ")
+            }
+            line.append(g.words.joinToString(", "))
+            contentView.addView(serif("", 17f).apply {
+                text = line
+                setPadding(0, dp(4), 0, 0)
             })
-            sense.definitionHi?.let {
-                contentView.addView(text(it, 15f).apply {
-                    setTextColor(hindiColor)
-                    setPadding(dp(18), dp(2), 0, 0)
-                })
-            }
+        }
+    }
+
+    /** One part of speech: an italic heading like a printed dictionary, then numbered senses. */
+    private fun renderPosGroup(group: PosGroup) {
+        contentView.addView(rule())
+        val heading = group.pos + (Dictionary.hindiPos(group.pos)?.let { "   $it" } ?: "")
+        contentView.addView(serif(heading, 18f, faded).apply {
+            setTypeface(typeface, Typeface.ITALIC)
+        })
+        group.senses.forEachIndexed { i, sense ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(10), 0, 0)
+            row.addView(sans((i + 1).toString(), 14f, neel).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                minWidth = dp(22)
+                setPadding(0, dp(3), 0, 0)
+            })
+            val body = LinearLayout(this)
+            body.orientation = LinearLayout.VERTICAL
+            body.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            body.addView(serif(sense.definition, 17f))
+            sense.definitionHi?.let { body.addView(serif(it, 16f, neel).apply { setPadding(0, dp(2), 0, 0) }) }
             sense.example?.let {
-                contentView.addView(text("“$it”", 15f).apply {
+                body.addView(serif("“$it”", 16f, faded).apply {
                     setTypeface(typeface, Typeface.ITALIC)
-                    setTextColor(secondary)
-                    setPadding(dp(18), dp(4), 0, 0)
+                    setPadding(0, dp(4), 0, 0)
                 })
             }
-            sense.exampleHi?.let {
-                contentView.addView(text("“$it”", 14f).apply {
-                    setTextColor(hindiColor)
-                    setPadding(dp(18), dp(2), 0, 0)
-                })
-            }
+            sense.exampleHi?.let { body.addView(serif("“$it”", 15f, faded).apply { setPadding(0, dp(2), 0, 0) }) }
+            row.addView(body)
+            contentView.addView(row)
         }
     }
 
     // ---- small view helpers ----
 
-    private fun boxCard(): MaterialCardView {
-        val card = MaterialCardView(this)
-        card.setCardBackgroundColor(ContextCompat.getColor(this, R.color.hindi_box))
-        card.radius = dp(16).toFloat()
-        card.strokeWidth = 0
-        card.cardElevation = 0f
-        card.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(12) }
-        val inner = LinearLayout(this)
-        inner.orientation = LinearLayout.VERTICAL
-        inner.setPadding(dp(16), dp(12), dp(16), dp(16))
-        card.addView(inner)
-        return card
-    }
+    private val serifFace by lazy { ResourcesCompat.getFont(this, R.font.tiro) }
+    private val ink by lazy { ContextCompat.getColor(this, R.color.ink) }
+    private val neel by lazy { ContextCompat.getColor(this, R.color.neel) }
+    private val faded by lazy { ContextCompat.getColor(this, R.color.faded) }
 
-    private fun boxHeader(title: String, onSpeak: () -> Unit): View {
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = android.view.Gravity.CENTER_VERTICAL
-        row.addView(text(title, 14f, bold = true).apply {
-            setTextColor(ContextCompat.getColor(this@LookupActivity, R.color.on_hindi_box))
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        row.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            text = "🔊"
-            contentDescription = getString(R.string.speak)
-            setOnClickListener { onSpeak() }
-        })
-        return row
-    }
-
-    private fun sectionTitle(title: String): TextView =
-        text(title, 17f, bold = true).apply { setPadding(0, dp(20), 0, 0) }
-
-    private fun text(value: String, sizeSp: Float, bold: Boolean = false): TextView =
+    /** Words in either language: the bilingual serif, with a little extra leading. */
+    private fun serif(value: String, sizeSp: Float, color: Int = ink): TextView =
         TextView(this).apply {
             text = value
+            typeface = serifFace
+            setTextColor(color)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setLineSpacing(0f, 1.25f)
             setTextIsSelectable(true)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
         }
+
+    /** Interface text: numbers, labels and the like, in the system sans. */
+    private fun sans(value: String, sizeSp: Float, color: Int): TextView =
+        TextView(this).apply {
+            text = value
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        }
+
+    /** A hairline between sections, with room above and below. */
+    private fun rule(): View = View(this).apply {
+        setBackgroundColor(ContextCompat.getColor(this@LookupActivity, R.color.rule))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            topMargin = dp(20)
+            bottomMargin = dp(12)
+        }
+    }
+
+    private fun speakButton(language: String, onSpeak: () -> Unit): MaterialButton =
+        MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_speak)
+            iconTint = ColorStateList.valueOf(neel)
+            contentDescription = "${getString(R.string.speak)}: $language"
+            setOnClickListener { onSpeak() }
+        }
+
+    private fun wordChip(word: String): Chip = Chip(this).apply {
+        text = word
+        typeface = serifFace
+        setTextColor(ink)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        chipBackgroundColor = ColorStateList.valueOf(Color.TRANSPARENT)
+        chipStrokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@LookupActivity, R.color.rule))
+        chipStrokeWidth = dp(1).toFloat()
+        shapeAppearanceModel = shapeAppearanceModel.withCornerSize(dp(8).toFloat())
+        setOnClickListener { lookup(word) }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 

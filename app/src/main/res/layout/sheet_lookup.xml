@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
@@ -7,41 +8,52 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingStart="20dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="24dp">
+        android:paddingTop="20dp"
+        android:paddingBottom="20dp">
+
+        <!-- The turmeric line: it starts at the text margin and runs off the right edge. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="5dp"
+            android:layout_marginStart="24dp"
+            android:background="@drawable/haldi_bar" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="24dp"
+            android:paddingEnd="16dp">
 
             <TextView
                 android:id="@+id/word"
+                style="@style/Text.LookUp.Serif"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:layout_weight="1"
-                android:textAppearance="?attr/textAppearanceHeadlineMedium"
+                android:includeFontPadding="false"
                 android:textIsSelectable="true"
-                android:textStyle="bold" />
+                android:textSize="40sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/speak_word"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.LookUp.SpeakButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/speak"
-                android:text="🔊" />
+                android:layout_marginTop="6dp"
+                android:contentDescription="@string/speak" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/phonetic"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?android:attr/textColorSecondary"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:textColor="@color/faded"
+            android:textIsSelectable="true"
+            android:textSize="16sp"
             android:visibility="gone" />
 
         <LinearLayout
@@ -50,40 +62,57 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
+            android:paddingStart="24dp"
             android:paddingTop="24dp"
+            android:paddingEnd="24dp"
             android:paddingBottom="24dp">
 
-            <ProgressBar
-                android:layout_width="24dp"
-                android:layout_height="24dp" />
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:indeterminate="true"
+                app:indicatorColor="@color/neel"
+                app:indicatorSize="20dp"
+                app:trackThickness="2dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
-                android:text="@string/loading" />
+                android:text="@string/loading"
+                android:textColor="@color/faded"
+                android:textSize="16sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:lineSpacingMultiplier="1.3"
+            android:paddingStart="24dp"
             android:paddingTop="16dp"
+            android:paddingEnd="24dp"
             android:paddingBottom="8dp"
+            android:textColor="@color/ink"
+            android:textSize="16sp"
             android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="20dp"
             android:gravity="end"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/search_google"

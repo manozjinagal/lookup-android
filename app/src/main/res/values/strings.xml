@@ -12,7 +12,13 @@
     <string name="english">English</string>
     <string name="similar_words">Similar words</string>
     <string name="hint_word">Type an English or Hindi word</string>
-    <string name="add_tile">Add Look Up to Quick Settings</string>
+    <string name="add_tile">Add tile to Quick Settings</string>
     <string name="voice_missing">This voice isn\'t installed. Add it in Settings → Text-to-speech.</string>
-    <string name="how_to">How to use Look Up\n\n1. In any app, long-press a word to select it.\n2. In the menu that appears, tap ⋮ (more), then Look Up.\n3. A sheet slides up with the meaning in English and Hindi, examples, and 🔊 pronunciation.\n\nOther ways:\n• Share text to Look Up from any app.\n• Add the Look Up tile to Quick Settings, copy a word, then tap the tile.\n• Hindi words work too: you get the English meanings.</string>
+    <string name="how_to_title">Look up a word in any app</string>
+    <string-array name="how_to_steps">
+        <item>Long-press a word to select it.</item>
+        <item>Tap ⋮ in the menu that appears, then Look Up.</item>
+        <item>Read the meaning in English and Hindi. Tap the speaker to hear it.</item>
+    </string-array>
+    <string name="other_ways">You can also share text to Look Up, or copy a word and tap the Look Up tile in Quick Settings. Hindi words work too and show English meanings.</string>
 </resources>

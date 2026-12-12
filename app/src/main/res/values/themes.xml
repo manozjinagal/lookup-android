@@ -1,8 +1,34 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.LookUp" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand</item>
-        <item name="colorSecondaryContainer">@color/hindi_box</item>
-        <item name="colorOnSecondaryContainer">@color/on_hindi_box</item>
+        <item name="colorPrimary">@color/neel</item>
+        <item name="colorOnPrimary">@color/paper</item>
+        <item name="colorSecondaryContainer">@color/rule</item>
+        <item name="colorOnSecondaryContainer">@color/ink</item>
+        <item name="colorSurface">@color/paper</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/faded</item>
+        <item name="colorSurfaceContainerLow">@color/paper</item>
+        <item name="colorOutline">@color/rule</item>
+        <item name="colorOutlineVariant">@color/rule</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorSecondary">@color/faded</item>
+        <item name="android:textColorHint">@color/faded</item>
+        <item name="android:statusBarColor">@color/paper</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.LookUp.BottomSheet</item>
+    </style>
+
+    <style name="ThemeOverlay.LookUp.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.LookUp.BottomSheet</item>
+        <item name="android:navigationBarColor">@color/paper</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_bars</item>
+    </style>
+
+    <style name="Widget.LookUp.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/paper</item>
     </style>
 
     <!-- See-through activity that only hosts the bottom sheet -->
@@ -14,5 +40,18 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Words: the bilingual serif. Controls stay in the system sans. -->
+    <style name="Text.LookUp.Serif" parent="">
+        <item name="android:fontFamily">@font/tiro</item>
+        <item name="fontFamily">@font/tiro</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="Widget.LookUp.SpeakButton" parent="Widget.Material3.Button.IconButton.Outlined">
+        <item name="icon">@drawable/ic_speak</item>
+        <item name="iconTint">@color/neel</item>
+        <item name="strokeColor">@color/rule</item>
     </style>
 </resources>
