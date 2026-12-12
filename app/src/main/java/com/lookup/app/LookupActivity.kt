@@ -138,23 +138,23 @@ class LookupActivity : AppCompatActivity() {
         val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(480))
         sheet.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
         sheet.window?.setGravity(Gravity.CENTER)
-        makeGlass(sheet, root)
+        makeGlass(sheet)
     }
 
     private var blurListener: Consumer<Boolean>? = null
 
     /**
-     * Liquid glass: on Android 12+ the app behind the popup is blurred and the popup is
-     * see-through, so the blur shows through it. When the phone can't blur (older Android,
-     * battery saver, some devices) the popup stays nearly opaque so the text is readable.
+     * Liquid glass, like the Look Up popover on a Mac: on Android 12+ only the area under
+     * the card is blurred and the card is see-through, so the app stays visible around it
+     * and shows through it softly. When the phone can't blur (older Android, battery saver,
+     * some devices) the card is nearly opaque so the text stays readable.
      */
-    private fun makeGlass(sheet: AppCompatDialog, root: View) {
+    private fun makeGlass(sheet: AppCompatDialog) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val window = sheet.window ?: return
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.attributes = window.attributes.apply { blurBehindRadius = dp(28) }
         val listener = Consumer<Boolean> { canBlur ->
-            root.setBackgroundResource(if (canBlur) R.drawable.glass_sheet else R.drawable.glass_sheet_solid)
+            window.setBackgroundDrawableResource(if (canBlur) R.drawable.glass_sheet else R.drawable.glass_sheet_solid)
+            window.setBackgroundBlurRadius(if (canBlur) dp(36) else 0)
         }
         blurListener = listener
         windowManager.addCrossWindowBlurEnabledListener(listener) // also reports the current state
@@ -208,15 +208,13 @@ class LookupActivity : AppCompatActivity() {
         }
 
         if (r.englishGroups.isNotEmpty() && r.isHindiQuery) {
-            contentView.addView(rule())
-            contentView.addView(serif(r.englishWord, 26f).apply { setPadding(0, dp(4), 0, 0) })
+            contentView.addView(headingRow(serif(r.englishWord, 26f)))
             r.phonetic?.let { contentView.addView(sans(it, 16f, faded)) }
         }
         for (group in r.englishGroups) renderPosGroup(group)
 
         if (r.synonyms.isNotEmpty()) {
-            contentView.addView(rule())
-            contentView.addView(sans(getString(R.string.similar_words), 14f, faded))
+            contentView.addView(headingRow(sans(getString(R.string.similar_words), 14f, faded)))
             val chips = ChipGroup(this).apply { setPadding(0, dp(4), 0, 0) }
             for (syn in r.synonyms) chips.addView(wordChip(syn))
             contentView.addView(chips)
@@ -260,11 +258,10 @@ class LookupActivity : AppCompatActivity() {
 
     /** One part of speech: an italic heading like a printed dictionary, then numbered senses. */
     private fun renderPosGroup(group: PosGroup) {
-        contentView.addView(rule())
         val heading = group.pos + (Dictionary.hindiPos(group.pos)?.let { "   $it" } ?: "")
-        contentView.addView(serif(heading, 18f, faded).apply {
+        contentView.addView(headingRow(serif(heading, 18f, faded).apply {
             setTypeface(typeface, Typeface.ITALIC)
-        })
+        }))
         group.senses.forEachIndexed { i, sense ->
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
@@ -317,13 +314,20 @@ class LookupActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         }
 
-    /** A hairline between sections, with room above and below. */
-    private fun rule(): View = View(this).apply {
-        setBackgroundColor(ContextCompat.getColor(this@LookupActivity, R.color.rule))
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-            topMargin = dp(20)
-            bottomMargin = dp(12)
-        }
+    /** A section heading followed by a hairline that runs to the edge of the card. */
+    private fun headingRow(label: TextView): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(20) }
+        row.addView(label)
+        row.addView(View(this).apply {
+            setBackgroundColor(ContextCompat.getColor(this@LookupActivity, R.color.rule))
+            layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(12) }
+        })
+        return row
     }
 
     private fun speakButton(language: String, onSpeak: () -> Unit): MaterialButton =

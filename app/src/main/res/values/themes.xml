@@ -25,9 +25,9 @@
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:backgroundDimAmount">0.22</item>
+        <!-- The card itself is the window, so Android can blur just the area under it. -->
+        <item name="android:windowBackground">@drawable/glass_sheet_solid</item>
+        <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="android:windowAnimationStyle">@style/Animation.LookUp.Popup</item>
     </style>
