@@ -4,7 +4,9 @@ A Mac-style "Look Up" for Android: select any word in any app and get English me
 
 ## Download
 
-**[⬇ Download LookUp.apk](https://github.com/manozjinagal/lookup-android/releases/latest/download/LookUp.apk)** (latest build)
+**[⬇ Download LookUp.apk](https://github.com/manozjinagal/lookup-android/releases/latest/download/LookUp.apk)** (stable: everything merged so far)
+
+**[⬇ Preview APK](https://github.com/manozjinagal/lookup-android/releases/download/preview/LookUp-preview.apk)** (latest changes: the newest pull request, before it's merged)
 
 Open the file on your phone and allow installing from this source when Android asks. All builds are listed under [Releases](https://github.com/manozjinagal/lookup-android/releases).
 

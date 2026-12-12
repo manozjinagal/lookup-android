@@ -1,10 +1,12 @@
 package com.lookup.app
 
 import org.json.JSONArray
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -335,24 +337,64 @@ object Dictionary {
     }
 
     // ---- HTTP ----
+    // Connections are not disconnect()ed, so Android keeps them alive and reuses the TLS session.
+    // Responses are cached on disk for a month, so a word you've looked up before opens instantly.
+
+    private const val CACHE_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+    private const val NOT_FOUND = "\u0000404"
+    @Volatile private var cacheDir: File? = null
+
+    /** Call once at startup so responses can be cached. */
+    fun init(dir: File) {
+        cacheDir = File(dir, "lookup-http").apply { mkdirs() }
+    }
+
+    private fun cacheFile(key: String): File? {
+        val dir = cacheDir ?: return null
+        val digest = MessageDigest.getInstance("SHA-1").digest(key.toByteArray(Charsets.UTF_8))
+        return File(dir, digest.joinToString("") { "%02x".format(it) })
+    }
+
+    private fun diskGet(key: String): String? {
+        val f = cacheFile(key) ?: return null
+        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > CACHE_MAX_AGE_MS) return null
+        return runCatching { f.readText(Charsets.UTF_8) }.getOrNull()
+    }
+
+    private fun diskPut(key: String, body: String) {
+        val f = cacheFile(key) ?: return
+        runCatching {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(body, Charsets.UTF_8)
+            tmp.renameTo(f)
+        }
+    }
 
     /** Returns the body, or null on HTTP 404. Throws IOException on network trouble. */
     private fun httpGet(url: String): String? {
+        diskGet(url)?.let { return if (it == NOT_FOUND) null else it }
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 10000
         conn.setRequestProperty("User-Agent", "LookUp-Android/1.0")
-        try {
-            val code = conn.responseCode
-            if (code == 404) return null
-            if (code !in 200..299) throw IOException("HTTP $code")
-            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            conn.disconnect()
+        val code = conn.responseCode
+        if (code == 404) {
+            conn.errorStream?.close()
+            diskPut(url, NOT_FOUND)
+            return null
         }
+        if (code !in 200..299) {
+            conn.errorStream?.close()
+            throw IOException("HTTP $code")
+        }
+        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        diskPut(url, body)
+        return body
     }
 
     private fun httpPost(url: String, form: String): String {
+        val key = "$url\n$form"
+        diskGet(key)?.let { return it }
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
         conn.readTimeout = 10000
@@ -360,13 +402,14 @@ object Dictionary {
         conn.doOutput = true
         conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
         conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-        try {
-            conn.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code")
-            return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            conn.disconnect()
+        conn.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            conn.errorStream?.close()
+            throw IOException("HTTP $code")
         }
+        val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        diskPut(key, body)
+        return body
     }
 }
