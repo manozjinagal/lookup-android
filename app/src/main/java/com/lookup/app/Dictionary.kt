@@ -78,13 +78,20 @@ object Dictionary {
 
     fun isHindi(text: String): Boolean = text.any { it in 'ऀ'..'ॿ' }
 
+    // Letters, digits and Devanagari vowel signs; drops quotes, commas, the danda (।) etc.
+    private fun isWordChar(c: Char): Boolean {
+        if (c.isLetterOrDigit()) return true
+        val type = Character.getType(c)
+        return type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt()
+    }
+
     /** Trims the selection to something worth looking up. */
     fun cleanQuery(raw: CharSequence?): String {
         if (raw == null) return ""
         val text = raw.toString()
             .replace(Regex("\\s+"), " ")
             .trim()
-            .trim { !it.isLetterOrDigit() && it !in 'ऀ'..'ॿ' }
+            .trim { !isWordChar(it) }
         return if (text.length > 120) text.take(120) else text
     }
 
