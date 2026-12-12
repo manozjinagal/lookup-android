@@ -1,7 +1,5 @@
 <resources>
-    <string name="tap_service_label">Look Up – tap any word</string>
-    <string name="tap_service_description">Press the accessibility button, then tap any word on screen to see its meaning in English and Hindi. Look Up only reads the text where you tap, and only right after you press the button. Nothing is stored or sent anywhere except the word itself, to the dictionary.</string>
-    <string name="tap_hint">Tap any word  ·  ✕</string>
-    <string name="tap_no_word">Couldn\'t find a word there. Try selecting it instead.</string>
-    <string name="tap_failed">Couldn\'t start tap mode.</string>
+    <string name="tap_service_label">Look Up – button on selected words</string>
+    <string name="tap_service_description">For apps whose text menu doesn\'t show Look Up. Nothing appears on screen until you select a word. Then a small Look Up button shows next to it for a few seconds; tap it to see the meaning. Look Up only reads the text you select and sends only the word you look up to the dictionary.</string>
+    <string name="chip_label">Look Up</string>
 </resources>
