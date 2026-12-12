@@ -7,4 +7,13 @@
     <color name="faded">#5F6389</color>
     <color name="rule">#DCDDEB</color>
     <color name="launcher_bg">#1C1F4A</color>
+
+    <!-- Glass: paper you can see through, with a bright rim on the top edge. -->
+    <color name="glass_top">#D1F7F7FB</color>
+    <color name="glass_bottom">#B8F2F2FA</color>
+    <color name="glass_solid">#FAF7F7FB</color>
+    <color name="glass_rim">#B3FFFFFF</color>
+    <color name="panel_fill">#8CFFFFFF</color>
+    <color name="glow_neel">#523B3FC4</color>
+    <color name="glow_haldi">#66F2B33D</color>
 </resources>

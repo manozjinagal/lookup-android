@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -16,15 +17,16 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -33,9 +35,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.function.Consumer
 
 /**
- * The "Look Up" sheet. Opened from the text-selection menu (PROCESS_TEXT),
+ * The "Look Up" popup. Opened from the text-selection menu (PROCESS_TEXT),
  * from Share, from the Quick Settings tile (reads the clipboard) or from the app's own search box.
  */
 class LookupActivity : AppCompatActivity() {
@@ -46,7 +49,7 @@ class LookupActivity : AppCompatActivity() {
     }
 
     private lateinit var speaker: Speaker
-    private var dialog: BottomSheetDialog? = null
+    private var dialog: AppCompatDialog? = null
     private var job: Job? = null
     private var waitingForClipboard = false
 
@@ -56,6 +59,7 @@ class LookupActivity : AppCompatActivity() {
     private lateinit var messageView: TextView
     private lateinit var contentView: LinearLayout
     private lateinit var speakWordButton: MaterialButton
+    private lateinit var bodyScroll: NestedScrollView
 
     private var currentQuery = ""
 
@@ -110,11 +114,12 @@ class LookupActivity : AppCompatActivity() {
 
     private fun showSheet() {
         if (dialog != null) return
-        val sheet = BottomSheetDialog(this)
-        val root = layoutInflater.inflate(R.layout.sheet_lookup, null)
+        val sheet = AppCompatDialog(this, R.style.Theme_LookUp_Popup)
+        val root = layoutInflater.inflate(R.layout.sheet_lookup, null) as MaxHeightLinearLayout
+        // Never taller than about two thirds of the screen; longer entries scroll inside.
+        root.maxHeight = (resources.displayMetrics.heightPixels * 0.68f).toInt()
         sheet.setContentView(root)
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
+        sheet.setCanceledOnTouchOutside(true)
         sheet.setOnDismissListener { finish() }
 
         wordView = root.findViewById(R.id.word)
@@ -123,11 +128,36 @@ class LookupActivity : AppCompatActivity() {
         messageView = root.findViewById(R.id.message)
         contentView = root.findViewById(R.id.content)
         speakWordButton = root.findViewById(R.id.speak_word)
+        bodyScroll = root.findViewById(R.id.body_scroll)
         root.findViewById<View>(R.id.close).setOnClickListener { sheet.dismiss() }
         root.findViewById<View>(R.id.search_google).setOnClickListener { searchGoogle() }
 
         dialog = sheet
         sheet.show()
+        // A card floating in the middle, with a margin on each side (wider screens get a fixed width).
+        val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(480))
+        sheet.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.window?.setGravity(Gravity.CENTER)
+        makeGlass(sheet, root)
+    }
+
+    private var blurListener: Consumer<Boolean>? = null
+
+    /**
+     * Liquid glass: on Android 12+ the app behind the popup is blurred and the popup is
+     * see-through, so the blur shows through it. When the phone can't blur (older Android,
+     * battery saver, some devices) the popup stays nearly opaque so the text is readable.
+     */
+    private fun makeGlass(sheet: AppCompatDialog, root: View) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val window = sheet.window ?: return
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.apply { blurBehindRadius = dp(28) }
+        val listener = Consumer<Boolean> { canBlur ->
+            root.setBackgroundResource(if (canBlur) R.drawable.glass_sheet else R.drawable.glass_sheet_solid)
+        }
+        blurListener = listener
+        windowManager.addCrossWindowBlurEnabledListener(listener) // also reports the current state
     }
 
     private fun lookup(query: String) {
@@ -137,6 +167,7 @@ class LookupActivity : AppCompatActivity() {
         phoneticView.visibility = View.GONE
         messageView.visibility = View.GONE
         contentView.removeAllViews()
+        bodyScroll.scrollTo(0, 0)
         loadingView.visibility = View.VISIBLE
         speakWordButton.setOnClickListener {
             if (Dictionary.isHindi(query)) speaker.speakHindi(query) else speaker.speakEnglish(query, null)
@@ -325,6 +356,9 @@ class LookupActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            blurListener?.let { windowManager.removeCrossWindowBlurEnabledListener(it) }
+        }
         job?.cancel()
         dialog?.setOnDismissListener(null)
         dialog?.dismiss()

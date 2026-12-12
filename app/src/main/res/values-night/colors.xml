@@ -5,4 +5,12 @@
     <color name="haldi">#F5BE4F</color>
     <color name="faded">#A0A2C6</color>
     <color name="rule">#2C2F52</color>
+
+    <color name="glass_top">#C21D2040</color>
+    <color name="glass_bottom">#AD15172E</color>
+    <color name="glass_solid">#F715172E</color>
+    <color name="glass_rim">#33FFFFFF</color>
+    <color name="panel_fill">#2EFFFFFF</color>
+    <color name="glow_neel">#663B3FC4</color>
+    <color name="glow_haldi">#40F2B33D</color>
 </resources>
