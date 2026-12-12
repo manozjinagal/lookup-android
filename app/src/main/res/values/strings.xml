@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Look Up</string>
+    <string name="look_up">Look Up</string>
+    <string name="search_google">Search Google</string>
+    <string name="close">Close</string>
+    <string name="speak">Play pronunciation</string>
+    <string name="loading">Looking up…</string>
+    <string name="no_internet">Couldn\'t reach the dictionary. Check your internet connection.</string>
+    <string name="nothing_found">No dictionary entry found for this word.</string>
+    <string name="clipboard_empty">Copy a word first, then tap the Look Up tile.</string>
+    <string name="hindi">हिंदी</string>
+    <string name="english">English</string>
+    <string name="similar_words">Similar words</string>
+    <string name="hint_word">Type an English or Hindi word</string>
+    <string name="add_tile">Add Look Up to Quick Settings</string>
+    <string name="voice_missing">This voice isn\'t installed. Add it in Settings → Text-to-speech.</string>
+    <string name="how_to">How to use Look Up\n\n1. In any app, long-press a word to select it.\n2. In the menu that appears, tap ⋮ (more), then Look Up.\n3. A sheet slides up with the meaning in English and Hindi, examples, and 🔊 pronunciation.\n\nOther ways:\n• Share text to Look Up from any app.\n• Add the Look Up tile to Quick Settings, copy a word, then tap the tile.\n• Hindi words work too: you get the English meanings.</string>
+</resources>
