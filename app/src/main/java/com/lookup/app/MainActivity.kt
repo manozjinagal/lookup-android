@@ -4,6 +4,9 @@ import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
+import android.provider.Settings
+import android.widget.TextView
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -31,6 +34,17 @@ class MainActivity : AppCompatActivity() {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { go(); true } else false
         }
 
+        findViewById<View>(R.id.tap_turn_on).setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        findViewById<View>(R.id.app_info).setOnClickListener {
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                )
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val addTile = findViewById<View>(R.id.add_tile)
             addTile.visibility = View.VISIBLE
@@ -44,5 +58,13 @@ class MainActivity : AppCompatActivity() {
                 ) { }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val on = TapLookupService.instance != null
+        findViewById<TextView>(R.id.tap_body).text =
+            getString(if (on) R.string.tap_on else R.string.tap_body)
+        findViewById<View>(R.id.tap_buttons).visibility = if (on) View.GONE else View.VISIBLE
     }
 }

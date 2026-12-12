@@ -5,6 +5,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /** One meaning of a word, with optional Hindi versions filled in after translation. */
 data class Sense(
@@ -95,23 +98,57 @@ object Dictionary {
         return if (text.length > 120) text.take(120) else text
     }
 
-    /** Full lookup. Runs network calls: call from a background thread. */
-    fun lookup(rawQuery: String): LookupResult {
+    private val pool = Executors.newCachedThreadPool()
+
+    private fun <T> background(block: () -> T): Future<T> = pool.submit(Callable { block() })
+
+    // Recent finished lookups, so a repeat lookup opens instantly.
+    private val cache = object : LinkedHashMap<String, LookupResult>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, LookupResult>?) = size > 60
+    }
+
+    fun cached(rawQuery: String): LookupResult? =
+        synchronized(cache) { cache[cleanQuery(rawQuery).lowercase()] }
+
+    fun remember(result: LookupResult) {
+        synchronized(cache) { cache[result.query.lowercase()] = result }
+        synchronized(cache) { cache[result.englishWord.lowercase()] = result }
+    }
+
+    /**
+     * Full lookup. Runs network calls: call from a background thread.
+     * With [translateDefinitions] false it skips the slowest step (Hindi for every
+     * definition and example) so the popup can show results sooner; call
+     * [addHindiToDefinitions] afterwards to fill those in.
+     */
+    fun lookup(rawQuery: String, translateDefinitions: Boolean = true): LookupResult {
         val query = cleanQuery(rawQuery)
-        return if (isHindi(query)) lookupHindi(query) else lookupEnglish(query)
+        val r = if (isHindi(query)) lookupHindi(query) else lookupEnglish(query)
+        if (translateDefinitions) addHindiToDefinitions(r)
+        return r
+    }
+
+    /** Adds Hindi under each English definition and example. Returns true if any were added. */
+    fun addHindiToDefinitions(r: LookupResult): Boolean {
+        if (r.englishGroups.isEmpty()) return false
+        if (r.englishGroups.all { g -> g.senses.all { it.definitionHi != null } }) return false
+        translateSenses(r.englishGroups)
+        return r.englishGroups.any { g -> g.senses.any { it.definitionHi != null } }
     }
 
     private fun lookupEnglish(query: String): LookupResult {
         val word = query.lowercase()
+        // The dictionary and the translation don't depend on each other: fetch both at once.
+        val translationJob = background {
+            runCatching { translate(query, "en", "hi", withDictionary = true) }.getOrNull()
+        }
         val entry = fetchDictionary(word)
-        val translation = runCatching { translate(query, "en", "hi", withDictionary = true) }
-            .getOrNull()
+        val translation = translationJob.get()
         if (entry == null && translation == null) {
             // Both failed: most likely no internet.
             throw OfflineException(IOException("lookup failed"))
         }
         val groups = entry?.groups.orEmpty()
-        translateSenses(groups)
         return LookupResult(
             query = entry?.word ?: query,
             isHindiQuery = false,
@@ -138,13 +175,10 @@ object Dictionary {
             translation.groups.flatMap { it.words }.forEach { add(it.lowercase()) }
             if (main.isNotEmpty()) add(main)
         }.distinct()
-        var entry: DictionaryEntry? = null
-        for (candidate in candidates.take(3)) {
-            entry = fetchDictionary(candidate)
-            if (entry != null) break
-        }
+        // Try up to three English candidates at once and keep the first, in order, that exists.
+        val jobs = candidates.take(3).map { c -> background { runCatching { fetchDictionary(c) }.getOrNull() } }
+        val entry = jobs.firstNotNullOfOrNull { it.get() }
         val groups = entry?.groups.orEmpty()
-        translateSenses(groups)
         return LookupResult(
             query = query,
             isHindiQuery = true,
@@ -294,7 +328,7 @@ object Dictionary {
             val joined = translate(clean.joinToString("\n"), "en", "hi").text
             val parts = joined.split('\n').map { it.trim() }
             if (parts.size == clean.size) parts
-            else clean.map { translate(it, "en", "hi").text }
+            else clean.map { line -> background { translate(line, "en", "hi").text } }.map { it.get() }
         } catch (e: Exception) {
             null
         }
