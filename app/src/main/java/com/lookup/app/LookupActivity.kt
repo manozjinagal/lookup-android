@@ -3,118 +3,71 @@ package com.lookup.app
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.function.Consumer
-import kotlin.math.min
 
 /**
- * The "Look Up" popup: a small floating glass window that scrolls inside.
- * Opened from the text-selection menu (PROCESS_TEXT), Share, the Quick Settings tile
- * (reads the clipboard), tap-a-word mode, or the app's own search box.
+ * The "Look Up" popup. Opened from the text-selection menu (PROCESS_TEXT),
+ * from Share, from the Quick Settings tile (reads the clipboard) or from the app's own search box.
  */
 class LookupActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_QUERY = "com.lookup.app.QUERY"
         const val EXTRA_FROM_CLIPBOARD = "com.lookup.app.FROM_CLIPBOARD"
-        private const val HINDI_TINT = 0xFFFF9F43.toInt()
-        private const val ENGLISH_TINT = 0xFF4D8DFF.toInt()
     }
 
     private lateinit var speaker: Speaker
+    private var dialog: AppCompatDialog? = null
     private var job: Job? = null
     private var waitingForClipboard = false
-    private var blurListener: Consumer<Boolean>? = null
 
-    private lateinit var scroll: MaxHeightScrollView
     private lateinit var wordView: TextView
     private lateinit var phoneticView: TextView
     private lateinit var loadingView: View
     private lateinit var messageView: TextView
     private lateinit var contentView: LinearLayout
-    private lateinit var speakWordButton: TextView
-    private lateinit var hindiStatus: TextView
-
-    /** Hindi lines under each definition, filled in once the translation arrives. */
-    private val hindiSlots = mutableListOf<Triple<Sense, TextView, TextView?>>()
+    private lateinit var speakWordButton: MaterialButton
+    private lateinit var bodyScroll: NestedScrollView
 
     private var currentQuery = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         speaker = Speaker(this)
-        setupGlassWindow()
-        setContentView(R.layout.popup_lookup)
-        setFinishOnTouchOutside(true)
-
-        scroll = findViewById(R.id.scroll)
-        wordView = findViewById(R.id.word)
-        phoneticView = findViewById(R.id.phonetic)
-        loadingView = findViewById(R.id.loading)
-        messageView = findViewById(R.id.message)
-        contentView = findViewById(R.id.content)
-        speakWordButton = findViewById(R.id.speak_word)
-        hindiStatus = findViewById(R.id.hindi_status)
-
-        val close = findViewById<TextView>(R.id.close)
-        val google = findViewById<TextView>(R.id.search_google)
-        speakWordButton.background = Glass.button(this, accent = true)
-        close.background = Glass.button(this)
-        google.background = Glass.button(this)
-        close.setOnClickListener { finish() }
-        google.setOnClickListener { searchGoogle() }
-
-        sizeWindow()
         handleIntent(intent)
     }
-
-    // ---- window: size, glass and blur ----
-
-    private fun setupGlassWindow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window.setBackgroundDrawable(Glass.panel(this, windowManager.isCrossWindowBlurEnabled))
-            window.setBackgroundBlurRadius(dp(36))
-            // Blur can switch off at any time (battery saver etc.): make the glass more solid then.
-            val listener = Consumer<Boolean> { enabled ->
-                window.setBackgroundDrawable(Glass.panel(this, enabled))
-            }
-            blurListener = listener
-            windowManager.addCrossWindowBlurEnabledListener(listener)
-        } else {
-            window.setBackgroundDrawable(Glass.panel(this, false))
-        }
-    }
-
-    private fun sizeWindow() {
-        val m = resources.displayMetrics
-        val width = min((m.widthPixels * 0.9f).toInt(), dp(440))
-        window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
-        window.setGravity(Gravity.CENTER)
-        scroll.maxHeight = (m.heightPixels * 0.5f).toInt()
-    }
-
-    // ---- input ----
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -126,7 +79,6 @@ class LookupActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_FROM_CLIPBOARD, false)) {
             // Android only lets the focused app read the clipboard, so wait for focus.
             waitingForClipboard = true
-            wordView.text = ""
             if (hasWindowFocus()) readClipboardAndLookup()
             return
         }
@@ -156,10 +108,57 @@ class LookupActivity : AppCompatActivity() {
             finish()
             return
         }
+        showSheet()
         lookup(query)
     }
 
-    // ---- lookup: show the main result fast, then fill Hindi under each definition ----
+    private fun showSheet() {
+        if (dialog != null) return
+        val sheet = AppCompatDialog(this, R.style.Theme_LookUp_Popup)
+        val root = layoutInflater.inflate(R.layout.sheet_lookup, null) as MaxHeightLinearLayout
+        // Never taller than about two thirds of the screen; longer entries scroll inside.
+        root.maxHeight = (resources.displayMetrics.heightPixels * 0.68f).toInt()
+        sheet.setContentView(root)
+        sheet.setCanceledOnTouchOutside(true)
+        sheet.setOnDismissListener { finish() }
+
+        wordView = root.findViewById(R.id.word)
+        phoneticView = root.findViewById(R.id.phonetic)
+        loadingView = root.findViewById(R.id.loading)
+        messageView = root.findViewById(R.id.message)
+        contentView = root.findViewById(R.id.content)
+        speakWordButton = root.findViewById(R.id.speak_word)
+        bodyScroll = root.findViewById(R.id.body_scroll)
+        root.findViewById<View>(R.id.close).setOnClickListener { sheet.dismiss() }
+        root.findViewById<View>(R.id.search_google).setOnClickListener { searchGoogle() }
+
+        dialog = sheet
+        sheet.show()
+        // A card floating in the middle, with a margin on each side (wider screens get a fixed width).
+        val width = minOf(resources.displayMetrics.widthPixels - dp(32), dp(480))
+        sheet.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sheet.window?.setGravity(Gravity.CENTER)
+        makeGlass(sheet)
+    }
+
+    private var blurListener: Consumer<Boolean>? = null
+
+    /**
+     * Liquid glass, like the Look Up popover on a Mac: on Android 12+ only the area under
+     * the card is blurred and the card is see-through, so the app stays visible around it
+     * and shows through it softly. When the phone can't blur (older Android, battery saver,
+     * some devices) the card is nearly opaque so the text stays readable.
+     */
+    private fun makeGlass(sheet: AppCompatDialog) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val window = sheet.window ?: return
+        val listener = Consumer<Boolean> { canBlur ->
+            window.setBackgroundDrawableResource(if (canBlur) R.drawable.glass_sheet else R.drawable.glass_sheet_solid)
+            window.setBackgroundBlurRadius(if (canBlur) dp(36) else 0)
+        }
+        blurListener = listener
+        windowManager.addCrossWindowBlurEnabledListener(listener) // also reports the current state
+    }
 
     private fun lookup(query: String) {
         currentQuery = query
@@ -167,25 +166,24 @@ class LookupActivity : AppCompatActivity() {
         wordView.text = query
         phoneticView.visibility = View.GONE
         messageView.visibility = View.GONE
-        hindiStatus.visibility = View.GONE
         contentView.removeAllViews()
-        hindiSlots.clear()
+        bodyScroll.scrollTo(0, 0)
+        loadingView.visibility = View.VISIBLE
         speakWordButton.setOnClickListener {
             if (Dictionary.isHindi(query)) speaker.speakHindi(query) else speaker.speakEnglish(query, null)
         }
 
+        // Show the English meanings and the word's translation first (or a cached result at once),
+        // then redraw when the Hindi version of every definition arrives.
         val cached = Dictionary.cached(query)
         job = lifecycleScope.launch {
-            val r = if (cached != null) {
-                cached
-            } else {
-                loadingView.visibility = View.VISIBLE
+            val r = cached ?: run {
                 val result = runCatching {
                     withContext(Dispatchers.IO) { Dictionary.lookup(query, translateDefinitions = false) }
                 }
                 ensureActive() // a newer lookup replaced this one
-                loadingView.visibility = View.GONE
                 result.getOrElse {
+                    loadingView.visibility = View.GONE
                     showMessage(getString(R.string.no_internet))
                     return@launch
                 }
@@ -194,13 +192,17 @@ class LookupActivity : AppCompatActivity() {
             render(r)
             Dictionary.remember(r)
 
-            if (hindiSlots.any { it.first.definitionHi == null }) {
-                hindiStatus.text = getString(R.string.hindi_loading)
-                hindiStatus.visibility = View.VISIBLE
-                runCatching { withContext(Dispatchers.IO) { Dictionary.addHindiToDefinitions(r) } }
+            val pending = r.englishGroups.any { g -> g.senses.any { it.definitionHi == null } }
+            if (pending) {
+                val added = runCatching {
+                    withContext(Dispatchers.IO) { Dictionary.addHindiToDefinitions(r) }
+                }.getOrDefault(false)
                 ensureActive()
-                hindiStatus.visibility = View.GONE
-                fillHindiSlots()
+                if (added) {
+                    messageView.visibility = View.GONE
+                    contentView.removeAllViews()
+                    render(r)
+                }
             }
         }
     }
@@ -211,8 +213,6 @@ class LookupActivity : AppCompatActivity() {
     }
 
     private fun render(r: LookupResult) {
-        contentView.removeAllViews()
-        hindiSlots.clear()
         wordView.text = r.query
         if (r.isHindiQuery) {
             speakWordButton.setOnClickListener { speaker.speakHindi(r.query) }
@@ -224,7 +224,7 @@ class LookupActivity : AppCompatActivity() {
             phoneticView.visibility = View.VISIBLE
         }
 
-        if (r.isHindiQuery) renderEnglishBox(r) else renderHindiBox(r)
+        renderTranslation(r)
 
         if (r.englishGroups.isEmpty() && r.mainTranslation == null && r.translationGroups.isEmpty()) {
             showMessage(getString(R.string.nothing_found))
@@ -232,151 +232,147 @@ class LookupActivity : AppCompatActivity() {
         }
 
         if (r.englishGroups.isNotEmpty() && r.isHindiQuery) {
-            contentView.addView(sectionTitle("${getString(R.string.english)}: ${r.englishWord}" +
-                (r.phonetic?.let { "  $it" } ?: "")))
+            contentView.addView(headingRow(serif(r.englishWord, 26f)))
+            r.phonetic?.let { contentView.addView(sans(it, 16f, faded)) }
         }
         for (group in r.englishGroups) renderPosGroup(group)
 
         if (r.synonyms.isNotEmpty()) {
-            contentView.addView(sectionTitle(getString(R.string.similar_words)))
-            val chips = ChipGroup(this).apply { setPadding(0, dp(6), 0, 0) }
-            for (syn in r.synonyms) chips.addView(glassChip(syn))
+            contentView.addView(headingRow(sans(getString(R.string.similar_words), 14f, faded)))
+            val chips = ChipGroup(this).apply { setPadding(0, dp(4), 0, 0) }
+            for (syn in r.synonyms) chips.addView(wordChip(syn))
             contentView.addView(chips)
         }
     }
 
-    /** English word → Hindi card: main meaning plus meanings by part of speech. */
-    private fun renderHindiBox(r: LookupResult) {
+    /**
+     * The other language, right under the headword: the main meaning large in indigo,
+     * then the alternatives by part of speech. Hindi for an English word, English for a Hindi one.
+     */
+    private fun renderTranslation(r: LookupResult) {
         if (r.mainTranslation == null && r.translationGroups.isEmpty()) return
-        val inner = glassCard(HINDI_TINT)
-        inner.addView(cardHeader(getString(R.string.hindi)) {
-            speaker.speakHindi(r.mainTranslation ?: r.translationGroups.first().words.first())
+        val main = r.mainTranslation ?: r.translationGroups.first().words.first()
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(12), 0, 0)
+        row.addView(serif(main, 30f, neel).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        r.mainTranslation?.let { inner.addView(text(it, 22f, bold = true)) }
-        for (g in r.translationGroups) {
-            val label = Dictionary.hindiPos(g.pos)?.let { "$it (${g.pos})" } ?: g.pos
-            val line = if (label.isBlank()) g.words.joinToString(", ")
-            else "$label: ${g.words.joinToString(", ")}"
-            inner.addView(text(line, 15f).apply { setPadding(0, dp(4), 0, 0) })
-        }
-    }
+        row.addView(speakButton(if (r.isHindiQuery) getString(R.string.english) else getString(R.string.hindi)) {
+            if (r.isHindiQuery) speaker.speakEnglish(r.englishWord, r.audioUrl) else speaker.speakHindi(main)
+        })
+        contentView.addView(row)
 
-    /** Hindi word → English card: main English meaning plus alternatives by part of speech. */
-    private fun renderEnglishBox(r: LookupResult) {
-        if (r.mainTranslation == null && r.translationGroups.isEmpty()) return
-        val inner = glassCard(ENGLISH_TINT)
-        inner.addView(cardHeader(getString(R.string.english)) {
-            speaker.speakEnglish(r.englishWord, r.audioUrl)
-        })
-        r.mainTranslation?.let { inner.addView(text(it, 22f, bold = true)) }
         for (g in r.translationGroups) {
-            val line = if (g.pos.isBlank()) g.words.joinToString(", ")
-            else "${g.pos}: ${g.words.joinToString(", ")}"
-            inner.addView(text(line, 15f).apply { setPadding(0, dp(4), 0, 0) })
-        }
-    }
-
-    private fun renderPosGroup(group: PosGroup) {
-        val hindiPos = Dictionary.hindiPos(group.pos)
-        contentView.addView(sectionTitle(group.pos + (hindiPos?.let { "  ·  $it" } ?: "")).apply {
-            setTypeface(typeface, Typeface.BOLD_ITALIC)
-        })
-        val hindiColor = ContextCompat.getColor(this, R.color.hindi_text)
-        val secondary = MaterialColors.getColor(contentView, android.R.attr.textColorSecondary)
-        group.senses.forEachIndexed { i, sense ->
-            contentView.addView(text("${i + 1}. ${sense.definition}", 16f).apply {
-                setPadding(0, dp(8), 0, 0)
+            val line = SpannableStringBuilder()
+            if (g.pos.isNotBlank()) {
+                val label = if (r.isHindiQuery) g.pos else Dictionary.hindiPos(g.pos)?.let { "${g.pos} $it" } ?: g.pos
+                line.append(label, StyleSpan(Typeface.ITALIC), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                line.setSpan(ForegroundColorSpan(faded), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                line.append("  ")
+            }
+            line.append(g.words.joinToString(", "))
+            contentView.addView(serif("", 17f).apply {
+                text = line
+                setPadding(0, dp(4), 0, 0)
             })
-            val defHi = text(sense.definitionHi ?: "", 15f).apply {
-                setTextColor(hindiColor)
-                setPadding(dp(18), dp(2), 0, 0)
-                visibility = if (sense.definitionHi == null) View.GONE else View.VISIBLE
-            }
-            contentView.addView(defHi)
-            val example = sense.example
-            var exHi: TextView? = null
-            if (example != null) {
-                contentView.addView(text("“$example”", 15f).apply {
-                    setTypeface(typeface, Typeface.ITALIC)
-                    setTextColor(secondary)
-                    setPadding(dp(18), dp(4), 0, 0)
-                })
-                val hiView = text(sense.exampleHi?.let { h -> "“$h”" } ?: "", 14f).apply {
-                    setTextColor(hindiColor)
-                    setPadding(dp(18), dp(2), 0, 0)
-                    visibility = if (sense.exampleHi == null) View.GONE else View.VISIBLE
-                }
-                contentView.addView(hiView)
-                exHi = hiView
-            }
-            hindiSlots.add(Triple(sense, defHi, exHi))
         }
     }
 
-    private fun fillHindiSlots() {
-        for ((sense, defView, exView) in hindiSlots) {
-            sense.definitionHi?.let { defView.text = it; defView.visibility = View.VISIBLE }
-            if (exView != null) sense.exampleHi?.let { exView.text = "“$it”"; exView.visibility = View.VISIBLE }
+    /** One part of speech: an italic heading like a printed dictionary, then numbered senses. */
+    private fun renderPosGroup(group: PosGroup) {
+        val heading = group.pos + (Dictionary.hindiPos(group.pos)?.let { "   $it" } ?: "")
+        contentView.addView(headingRow(serif(heading, 18f, faded).apply {
+            setTypeface(typeface, Typeface.ITALIC)
+        }))
+        group.senses.forEachIndexed { i, sense ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(10), 0, 0)
+            row.addView(sans((i + 1).toString(), 14f, neel).apply {
+                setTypeface(typeface, Typeface.BOLD)
+                minWidth = dp(22)
+                setPadding(0, dp(3), 0, 0)
+            })
+            val body = LinearLayout(this)
+            body.orientation = LinearLayout.VERTICAL
+            body.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            body.addView(serif(sense.definition, 17f))
+            sense.definitionHi?.let { body.addView(serif(it, 16f, neel).apply { setPadding(0, dp(2), 0, 0) }) }
+            sense.example?.let {
+                body.addView(serif("“$it”", 16f, faded).apply {
+                    setTypeface(typeface, Typeface.ITALIC)
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+            sense.exampleHi?.let { body.addView(serif("“$it”", 15f, faded).apply { setPadding(0, dp(2), 0, 0) }) }
+            row.addView(body)
+            contentView.addView(row)
         }
     }
 
     // ---- small view helpers ----
 
-    /** Adds a tinted glass card to the content and returns its inner column. */
-    private fun glassCard(tint: Int): LinearLayout {
-        val inner = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = Glass.card(this@LookupActivity, tint)
-            setPadding(dp(16), dp(10), dp(10), dp(14))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(12) }
-        }
-        contentView.addView(inner)
-        return inner
-    }
+    private val serifFace by lazy { ResourcesCompat.getFont(this, R.font.tiro) }
+    private val ink by lazy { ContextCompat.getColor(this, R.color.ink) }
+    private val neel by lazy { ContextCompat.getColor(this, R.color.neel) }
+    private val faded by lazy { ContextCompat.getColor(this, R.color.faded) }
 
-    private fun cardHeader(title: String, onSpeak: () -> Unit): View {
+    /** Words in either language: the bilingual serif, with a little extra leading. */
+    private fun serif(value: String, sizeSp: Float, color: Int = ink): TextView =
+        TextView(this).apply {
+            text = value
+            typeface = serifFace
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            setLineSpacing(0f, 1.25f)
+            setTextIsSelectable(true)
+        }
+
+    /** Interface text: numbers, labels and the like, in the system sans. */
+    private fun sans(value: String, sizeSp: Float, color: Int): TextView =
+        TextView(this).apply {
+            text = value
+            setTextColor(color)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+        }
+
+    /** A section heading followed by a hairline that runs to the edge of the card. */
+    private fun headingRow(label: TextView): View {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-        row.addView(text(title, 13f, bold = true).apply {
-            setTextColor(ContextCompat.getColor(this@LookupActivity, R.color.hindi_text))
-            letterSpacing = 0.04f
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        row.addView(TextView(this).apply {
-            text = "🔊"
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            contentDescription = getString(R.string.speak)
-            background = Glass.button(this@LookupActivity)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            setOnClickListener { onSpeak() }
+        row.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(20) }
+        row.addView(label)
+        row.addView(View(this).apply {
+            setBackgroundColor(ContextCompat.getColor(this@LookupActivity, R.color.rule))
+            layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f).apply { marginStart = dp(12) }
         })
         return row
     }
 
-    private fun glassChip(label: String): Chip = Chip(this).apply {
-        text = label
-        chipBackgroundColor = Glass.chipFill(this@LookupActivity)
-        chipStrokeColor = Glass.chipStroke(this@LookupActivity)
-        chipStrokeWidth = dp(1).toFloat()
-        setEnsureMinTouchTargetSize(false)
-        setOnClickListener { lookup(label) }
-    }
-
-    private fun sectionTitle(title: String): TextView =
-        text(title, 16f, bold = true).apply { setPadding(0, dp(18), 0, 0) }
-
-    private fun text(value: String, sizeSp: Float, bold: Boolean = false): TextView =
-        TextView(this).apply {
-            text = value
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-            setTextIsSelectable(true)
-            setLineSpacing(0f, 1.1f)
-            if (bold) setTypeface(typeface, Typeface.BOLD)
+    private fun speakButton(language: String, onSpeak: () -> Unit): MaterialButton =
+        MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
+            setIconResource(R.drawable.ic_speak)
+            iconTint = ColorStateList.valueOf(neel)
+            contentDescription = "${getString(R.string.speak)}: $language"
+            setOnClickListener { onSpeak() }
         }
+
+    private fun wordChip(word: String): Chip = Chip(this).apply {
+        text = word
+        typeface = serifFace
+        setTextColor(ink)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        chipBackgroundColor = ColorStateList.valueOf(Color.TRANSPARENT)
+        chipStrokeColor = ColorStateList.valueOf(ContextCompat.getColor(this@LookupActivity, R.color.rule))
+        chipStrokeWidth = dp(1).toFloat()
+        shapeAppearanceModel = shapeAppearanceModel.withCornerSize(dp(8).toFloat())
+        setOnClickListener { lookup(word) }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -384,14 +380,16 @@ class LookupActivity : AppCompatActivity() {
         val q = if (Dictionary.isHindi(currentQuery)) "$currentQuery meaning" else "define $currentQuery"
         val uri = Uri.parse("https://www.google.com/search?q=" + Uri.encode(q))
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        finish()
+        dialog?.dismiss()
     }
 
     override fun onDestroy() {
-        job?.cancel()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blurListener?.let { windowManager.removeCrossWindowBlurEnabledListener(it) }
         }
+        job?.cancel()
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
         speaker.shutdown()
         super.onDestroy()
     }

@@ -1,0 +1,7 @@
+<resources>
+    <string name="tap_service_label">Look Up – tap any word</string>
+    <string name="tap_service_description">Press the accessibility button, then tap any word on screen to see its meaning in English and Hindi. Look Up only reads the text where you tap, and only right after you press the button. Nothing is stored or sent anywhere except the word itself, to the dictionary.</string>
+    <string name="tap_hint">Tap any word  ·  ✕</string>
+    <string name="tap_no_word">Couldn\'t find a word there. Try selecting it instead.</string>
+    <string name="tap_failed">Couldn\'t start tap mode.</string>
+</resources>

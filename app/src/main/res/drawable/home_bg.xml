@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two soft pools of indigo and turmeric for the home screen's glass to sit on. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/paper" />
+    <item android:width="520dp" android:height="520dp" android:gravity="top|end"
+        android:top="-180dp" android:right="-200dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="260dp"
+                android:startColor="@color/glow_neel" android:endColor="#003B3FC4" />
+        </shape>
+    </item>
+    <item android:width="460dp" android:height="460dp" android:gravity="top|start"
+        android:top="300dp" android:left="-220dp">
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:gradientRadius="230dp"
+                android:startColor="@color/glow_haldi" android:endColor="#00F2B33D" />
+        </shape>
+    </item>
+</layer-list>

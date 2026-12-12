@@ -6,13 +6,17 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.provider.Settings
-import android.widget.TextView
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.util.TypedValue
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,6 +38,9 @@ class MainActivity : AppCompatActivity() {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { go(); true } else false
         }
 
+        showSteps()
+
+        findViewById<View>(R.id.tap_section).visibility = if (TapMode.AVAILABLE) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tap_turn_on).setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
@@ -62,9 +69,40 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val on = TapLookupService.instance != null
+        if (!TapMode.AVAILABLE) return
+        val on = TapMode.isOn()
         findViewById<TextView>(R.id.tap_body).text =
             getString(if (on) R.string.tap_on else R.string.tap_body)
         findViewById<View>(R.id.tap_buttons).visibility = if (on) View.GONE else View.VISIBLE
     }
+
+    /** The three steps, each with its number set in the serif, in indigo. */
+    private fun showSteps() {
+        val list = findViewById<LinearLayout>(R.id.steps)
+        val neel = ContextCompat.getColor(this, R.color.neel)
+        val ink = ContextCompat.getColor(this, R.color.ink)
+        val serif = ResourcesCompat.getFont(this, R.font.tiro)
+        resources.getStringArray(R.array.how_to_steps).forEachIndexed { i, step ->
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(8), 0, 0)
+            row.addView(TextView(this).apply {
+                text = (i + 1).toString()
+                typeface = serif
+                setTextColor(neel)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                includeFontPadding = false
+                minWidth = dp(26)
+            })
+            row.addView(TextView(this).apply {
+                text = step
+                setTextColor(ink)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setLineSpacing(0f, 1.3f)
+            })
+            list.addView(row)
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }

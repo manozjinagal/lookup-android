@@ -36,6 +36,15 @@ android {
         }
     }
 
+    // "standard" is the APK everyone installs. It has no accessibility service, because
+    // Google Play Protect blocks sideloaded apps that declare one (on many phones in India).
+    // "tap" adds the optional tap-any-word mode; it may be blocked by Play Protect.
+    flavorDimensions += "mode"
+    productFlavors {
+        create("standard") { dimension = "mode" }
+        create("tap") { dimension = "mode" }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
